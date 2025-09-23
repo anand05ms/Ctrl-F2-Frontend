@@ -1,3 +1,4 @@
+// App.js
 import React, { useEffect, useState } from "react";
 import "./App.css";
 
@@ -62,10 +63,12 @@ function App() {
   // Timer countdown
   useEffect(() => {
     if (!loggedIn || finished) return;
+
     if (timer <= 0) {
       setShowClue(true); // auto-show clue
       return;
     }
+
     if (showClue) return;
 
     const intervalId = setInterval(() => {
@@ -237,12 +240,15 @@ function App() {
         <p>
           <strong>Quest {currentQuestion}:</strong>
         </p>
-        <p className="question-text">{questionText}</p>
+        <p
+          className="question-text"
+          dangerouslySetInnerHTML={{ __html: questionText }}
+        ></p>
 
         <p>Clue unlocks in: {formatTime(timer)}</p>
 
         {/* Submit button available for Q1-Q5 */}
-        {!showClue && currentQuestion <= 5 && (
+        {currentQuestion <= 5 && (
           <form onSubmit={handleSubmit}>
             <input
               type="text"
@@ -255,6 +261,7 @@ function App() {
           </form>
         )}
 
+        {/* Display clue if timer ends or after correct answer */}
         {showClue && (
           <p>
             <strong>Clue:</strong> {clue || "Clue unlocked!"}
