@@ -4,56 +4,66 @@ import "./App.css";
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 
 function App() {
-  // Helpers to get saved question and timer or default
-  const getSavedQuestion = () => {
-    const saved = localStorage.getItem("currentQuestion");
-    return saved ? parseInt(saved) : 1;
-  };
-
-  const getSavedTimer = (question) => {
-    const saved = localStorage.getItem(`timer_${question}`);
+  const [teamName, setTeamName] = useState(
+    sessionStorage.getItem("teamName") || ""
+  );
+  const [teamId, setTeamId] = useState(sessionStorage.getItem("teamId") || "");
+  const [loggedIn, setLoggedIn] = useState(!!sessionStorage.getItem("teamId"));
+  const [currentQuestion, setCurrentQuestion] = useState(
+    parseInt(sessionStorage.getItem("currentQuestion")) || 1
+  );
+  const [timer, setTimer] = useState(() => {
+    const saved = sessionStorage.getItem(`timer_${currentQuestion}`);
     return saved ? parseInt(saved) : 600;
-  };
-
-  const [currentQuestion, setCurrentQuestion] = useState(getSavedQuestion);
-  const [timer, setTimer] = useState(() => getSavedTimer(getSavedQuestion()));
-
+  });
   const [questionText, setQuestionText] = useState("");
-  const [password, setPassword] = useState("");
   const [clue, setClue] = useState("");
   const [message, setMessage] = useState("");
   const [finished, setFinished] = useState(false);
   const [showClue, setShowClue] = useState(false);
+  const [answer, setAnswer] = useState("");
+  const [unlockedQuestions, setUnlockedQuestions] = useState(
+    JSON.parse(sessionStorage.getItem("unlockedQuestions")) || [1]
+  );
 
-  // Load question and reset timer when question changes
+  // Keep storage in sync
   useEffect(() => {
-    // Reset timer state and localStorage for current question
-    const savedTimer = getSavedTimer(currentQuestion);
-    const resetTimerValue = savedTimer && savedTimer !== 0 ? savedTimer : 600;
-    setTimer(resetTimerValue);
-    localStorage.setItem(`timer_${currentQuestion}`, resetTimerValue);
+    if (teamName) sessionStorage.setItem("teamName", teamName);
+    if (teamId) sessionStorage.setItem("teamId", teamId);
+    sessionStorage.setItem("currentQuestion", currentQuestion);
+    sessionStorage.setItem(`timer_${currentQuestion}`, timer);
+    sessionStorage.setItem(
+      "unlockedQuestions",
+      JSON.stringify(unlockedQuestions)
+    );
+  }, [teamName, teamId, currentQuestion, timer, unlockedQuestions]);
+
+  // Fetch question on load/change
+  useEffect(() => {
+    if (!loggedIn) return;
+
+    const savedTimer = sessionStorage.getItem(`timer_${currentQuestion}`);
+    setTimer(savedTimer ? parseInt(savedTimer) : 600);
+
+    setShowClue(false);
+    setClue("");
+    setAnswer("");
 
     fetch(`${BACKEND_URL}/question/${currentQuestion}`)
       .then((res) => res.json())
       .then((data) => {
         if (data.question) {
           setQuestionText(data.question);
-          setPassword("");
           setMessage("");
-          setShowClue(false);
-          setClue("");
         }
       });
-  }, [currentQuestion]);
+  }, [currentQuestion, loggedIn]);
 
   // Timer countdown
   useEffect(() => {
+    if (!loggedIn || finished) return;
     if (timer <= 0) {
-      localStorage.setItem(`timer_${currentQuestion}`, 0);
-      if (currentQuestion === 5) {
-        setShowClue(true);
-        setFinished(true);
-      }
+      setShowClue(true); // auto-show clue when time runs out
       return;
     }
     if (showClue) return;
@@ -61,84 +71,156 @@ function App() {
     const intervalId = setInterval(() => {
       setTimer((prev) => {
         const next = prev - 1;
-        localStorage.setItem(`timer_${currentQuestion}`, next);
+        sessionStorage.setItem(`timer_${currentQuestion}`, next);
         return next;
       });
     }, 1000);
 
     return () => clearInterval(intervalId);
-  }, [timer, showClue, currentQuestion]);
+  }, [timer, showClue, currentQuestion, loggedIn, finished]);
 
-  // Save current question in localStorage when it changes
-  useEffect(() => {
-    localStorage.setItem("currentQuestion", currentQuestion);
-  }, [currentQuestion]);
-
-  const handleSubmit = async (e) => {
+  // Login
+  const handleLogin = (e) => {
     e.preventDefault();
-    const res = await fetch(`${BACKEND_URL}/verify`, {
+    if (!teamName) {
+      setMessage("Team Name is required.");
+      return;
+    }
+
+    fetch(`${BACKEND_URL}/login`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ questionId: currentQuestion, password }),
-    });
-    const data = await res.json();
-
-    if (data.success) {
-      setMessage("Correct! Moving to next quest...");
-      // Reset timer for NEXT question in localStorage
-      if (currentQuestion < 5) {
-        localStorage.setItem(`timer_${currentQuestion + 1}`, 600);
-      }
-      setTimeout(() => {
-        if (currentQuestion < 5) {
-          setShowClue(false);
-          setClue("");
-          setCurrentQuestion(currentQuestion + 1);
+      body: JSON.stringify({ teamName }),
+    })
+      .then((res) => res.json())
+      .then((data) => {
+        if (data.success) {
+          setTeamId(data.teamId);
+          setLoggedIn(true);
+          setUnlockedQuestions([1]);
+          setCurrentQuestion(1);
+          setTimer(600);
+          setMessage("");
         } else {
-          setFinished(true);
+          setMessage(data.error || "Login failed");
         }
-      }, 2000);
-    } else {
-      setMessage("Wrong password. Try again!");
-    }
+      })
+      .catch(() => setMessage("Login error"));
   };
 
+  // Submit Answer
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    setMessage("");
+
+    fetch(`${BACKEND_URL}/verify`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        questionId: currentQuestion,
+        answer,
+        teamId: parseInt(sessionStorage.getItem("teamId")),
+      }),
+    })
+      .then((res) => res.json())
+      .then((data) => {
+        if (data.success) {
+          setMessage("Correct! Moving to next quest...");
+          setClue(data.clue || "");
+          setShowClue(true);
+
+          if (!unlockedQuestions.includes(currentQuestion + 1)) {
+            setUnlockedQuestions([...unlockedQuestions, currentQuestion + 1]);
+          }
+
+          if (currentQuestion < 5) {
+            sessionStorage.setItem(`timer_${currentQuestion + 1}`, 600);
+            setTimeout(() => {
+              setCurrentQuestion(currentQuestion + 1);
+              setTimer(600); // reset timer on next
+            }, 2000);
+          } else {
+            setFinished(true);
+          }
+        } else {
+          setMessage("Wrong answer. Try again.");
+        }
+      })
+      .catch(() => setMessage("Submission error"));
+  };
+
+  // Logout
+  const handleLogout = () => {
+    sessionStorage.clear();
+    setTeamName("");
+    setTeamId("");
+    setLoggedIn(false);
+    setCurrentQuestion(1);
+    setFinished(false);
+    setShowClue(false);
+    setMessage("");
+    setUnlockedQuestions([1]);
+    setTimer(600);
+  };
+
+  // Format timer
   const formatTime = (seconds) => {
     const mins = Math.floor(seconds / 60);
     const secs = seconds % 60;
     return `${mins}:${secs < 10 ? "0" : ""}${secs}`;
   };
 
-  const getSpecialMessage = () => {
-    switch (currentQuestion) {
-      case 2:
-        return "🎉 Congratulations on reaching second quest!";
-      case 3:
-        return "🎉 Congratulations on reaching third quest!";
-      case 4:
-        return "🎉 Congratulations on reaching fourth quest!";
-      case 5:
-        return "🎉 Congratulations on reaching last quest! Thank you for participating!";
-      default:
-        return "";
+  // Navigation
+  const handleNext = () => {
+    if (unlockedQuestions.includes(currentQuestion + 1)) {
+      const nextQ = currentQuestion + 1;
+      const savedTimer = sessionStorage.getItem(`timer_${nextQ}`);
+      setCurrentQuestion(nextQ);
+      setTimer(savedTimer ? parseInt(savedTimer) : 600);
+      setShowClue(false);
+      setClue("");
     }
   };
 
-  if (finished && currentQuestion !== 5) {
+  const handleBack = () => {
+    if (currentQuestion > 1) {
+      const prevQ = currentQuestion - 1;
+      const savedTimer = sessionStorage.getItem(`timer_${prevQ}`);
+      setCurrentQuestion(prevQ);
+      setTimer(savedTimer ? parseInt(savedTimer) : 600);
+      setShowClue(false);
+      setClue("");
+    }
+  };
+
+  // UI
+  if (!loggedIn) {
     return (
       <div className="App">
         <div className="content-box">
-          <h1>Congratulations!</h1>
-          <p>You have completed the treasure hunt.</p>
-          <p>Thank you for participating!</p>
+          <h1>Login</h1>
+          <form onSubmit={handleLogin}>
+            <input
+              type="text"
+              placeholder="Team Name"
+              value={teamName}
+              onChange={(e) => setTeamName(e.target.value)}
+              required
+            />
+            <button type="submit">Enter</button>
+          </form>
+          {message && <p style={{ color: "red" }}>{message}</p>}
         </div>
       </div>
     );
   }
 
-  if (finished && currentQuestion === 5) {
+  if (finished) {
     return (
       <div className="App">
+        <button className="logout-btn" onClick={handleLogout}>
+          Logout
+        </button>
         <div className="content-box">
           <h1>Congratulations!</h1>
           <p>You have completed the treasure hunt.</p>
@@ -153,25 +235,26 @@ function App() {
       <div className="content-box">
         <h1>Ctrl+F</h1>
         <p>
-          <strong>Quest {currentQuestion}:</strong> {questionText}
+          <strong>Quest {currentQuestion}:</strong>
         </p>
+        <p className="question-text">{questionText}</p>
 
-        <p>Clue will unlock in: {formatTime(timer)}</p>
+        <p>Clue unlocks in: {formatTime(timer)}</p>
 
         {!showClue && currentQuestion !== 5 && (
           <form onSubmit={handleSubmit}>
             <input
               type="text"
-              placeholder="Enter password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
+              placeholder="Enter answer"
+              value={answer}
+              onChange={(e) => setAnswer(e.target.value)}
               required
             />
             <button type="submit">Submit</button>
           </form>
         )}
 
-        {showClue && currentQuestion === 5 && (
+        {showClue && (
           <p>
             <strong>Clue:</strong> {clue || "Clue unlocked!"}
           </p>
@@ -179,11 +262,24 @@ function App() {
 
         {message && <p>{message}</p>}
 
-        {getSpecialMessage() && (
-          <h2 style={{ fontWeight: "bold", marginTop: "50px", color: "white" }}>
-            {getSpecialMessage()}
-          </h2>
-        )}
+        <div style={{ marginTop: "20px" }}>
+          <button onClick={handleBack} disabled={currentQuestion === 1}>
+            Back
+          </button>
+          <button
+            onClick={handleNext}
+            disabled={!unlockedQuestions.includes(currentQuestion + 1)}
+            style={{ marginLeft: "10px" }}
+          >
+            Next
+          </button>
+          <button
+            onClick={handleLogout}
+            style={{ marginTop: "12px", width: "100%", backgroundColor: "red" }}
+          >
+            Logout
+          </button>
+        </div>
       </div>
     </div>
   );
