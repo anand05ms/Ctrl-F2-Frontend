@@ -27,7 +27,7 @@ function App() {
     JSON.parse(sessionStorage.getItem("unlockedQuestions")) || [1]
   );
 
-  // Keep storage in sync
+  // Keep sessionStorage in sync
   useEffect(() => {
     if (teamName) sessionStorage.setItem("teamName", teamName);
     if (teamId) sessionStorage.setItem("teamId", teamId);
@@ -39,7 +39,7 @@ function App() {
     );
   }, [teamName, teamId, currentQuestion, timer, unlockedQuestions]);
 
-  // Fetch question on load/change
+  // Fetch question & clue on load/change
   useEffect(() => {
     if (!loggedIn) return;
 
@@ -55,6 +55,8 @@ function App() {
       .then((data) => {
         if (data.question) {
           setQuestionText(data.question);
+          // store the clue from backend in sessionStorage for timer
+          sessionStorage.setItem(`clue_${currentQuestion}`, data.clue || "");
           setMessage("");
         }
       });
@@ -67,13 +69,9 @@ function App() {
     // Timer expired
     if (timer <= 0) {
       setShowClue(true);
-      fetch(`${BACKEND_URL}/question/${currentQuestion}`)
-        .then((res) => res.json())
-        .then((data) => {
-          if (data.question) {
-            setClue(data.question.clue || "Clue unlocked!");
-          }
-        });
+      // Fetch clue from sessionStorage (already saved on question fetch)
+      const savedClue = sessionStorage.getItem(`clue_${currentQuestion}`);
+      setClue(savedClue || "Clue unlocked!");
       return;
     }
 
@@ -170,6 +168,8 @@ function App() {
     setMessage("");
     setUnlockedQuestions([1]);
     setTimer(300);
+    setClue("");
+    setAnswer("");
   };
 
   // Format timer as MM:SS
