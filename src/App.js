@@ -14,7 +14,7 @@ function App() {
   );
   const [timer, setTimer] = useState(() => {
     const saved = sessionStorage.getItem(`timer_${currentQuestion}`);
-    return saved ? parseInt(saved) : 300; // Clue timer set to 5 mins
+    return saved ? parseInt(saved) : 300; // 5 minutes
   });
   const [questionText, setQuestionText] = useState("");
   const [clue, setClue] = useState("");
@@ -63,7 +63,7 @@ function App() {
   useEffect(() => {
     if (!loggedIn || finished) return;
     if (timer <= 0) {
-      setShowClue(true); // auto-show clue when time runs out
+      setShowClue(true); // auto-show clue
       return;
     }
     if (showClue) return;
@@ -163,11 +163,11 @@ function App() {
     setTimer(300);
   };
 
-  // Format timer
+  // Format timer as MM:SS
   const formatTime = (seconds) => {
     const mins = Math.floor(seconds / 60);
     const secs = seconds % 60;
-    return `${mins}:${secs < 10 ? "0" : ""}${secs}`;
+    return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
   };
 
   // Navigation
@@ -241,7 +241,7 @@ function App() {
 
         <p>Clue unlocks in: {formatTime(timer)}</p>
 
-        {/* Submit form available only for questions 1-5 */}
+        {/* Submit button available for Q1-Q5 */}
         {!showClue && currentQuestion <= 5 && (
           <form onSubmit={handleSubmit}>
             <input
