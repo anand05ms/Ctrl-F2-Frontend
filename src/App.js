@@ -64,12 +64,18 @@ function App() {
   useEffect(() => {
     if (!loggedIn || finished) return;
 
+    // Timer expired
     if (timer <= 0) {
-      setShowClue(true); // auto-show clue
+      setShowClue(true);
+      fetch(`${BACKEND_URL}/question/${currentQuestion}`)
+        .then((res) => res.json())
+        .then((data) => {
+          if (data.question) {
+            setClue(data.question.clue || "Clue unlocked!");
+          }
+        });
       return;
     }
-
-    if (showClue) return;
 
     const intervalId = setInterval(() => {
       setTimer((prev) => {
@@ -80,7 +86,7 @@ function App() {
     }, 1000);
 
     return () => clearInterval(intervalId);
-  }, [timer, showClue, currentQuestion, loggedIn, finished]);
+  }, [timer, currentQuestion, loggedIn, finished]);
 
   // Login
   const handleLogin = (e) => {
@@ -264,7 +270,7 @@ function App() {
         {/* Display clue if timer ends or after correct answer */}
         {showClue && (
           <p>
-            <strong>Clue:</strong> {clue || "Clue unlocked!"}
+            <strong>Clue:</strong> {clue}
           </p>
         )}
 
