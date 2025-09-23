@@ -14,7 +14,7 @@ function App() {
   );
   const [timer, setTimer] = useState(() => {
     const saved = sessionStorage.getItem(`timer_${currentQuestion}`);
-    return saved ? parseInt(saved) : 600;
+    return saved ? parseInt(saved) : 300; // Clue timer set to 5 mins
   });
   const [questionText, setQuestionText] = useState("");
   const [clue, setClue] = useState("");
@@ -43,7 +43,7 @@ function App() {
     if (!loggedIn) return;
 
     const savedTimer = sessionStorage.getItem(`timer_${currentQuestion}`);
-    setTimer(savedTimer ? parseInt(savedTimer) : 600);
+    setTimer(savedTimer ? parseInt(savedTimer) : 300);
 
     setShowClue(false);
     setClue("");
@@ -99,7 +99,7 @@ function App() {
           setLoggedIn(true);
           setUnlockedQuestions([1]);
           setCurrentQuestion(1);
-          setTimer(600);
+          setTimer(300);
           setMessage("");
         } else {
           setMessage(data.error || "Login failed");
@@ -134,10 +134,10 @@ function App() {
           }
 
           if (currentQuestion < 6) {
-            sessionStorage.setItem(`timer_${currentQuestion + 1}`, 600);
+            sessionStorage.setItem(`timer_${currentQuestion + 1}`, 300);
             setTimeout(() => {
               setCurrentQuestion(currentQuestion + 1);
-              setTimer(600); // reset timer on next
+              setTimer(300);
             }, 2000);
           } else {
             setFinished(true);
@@ -160,7 +160,7 @@ function App() {
     setShowClue(false);
     setMessage("");
     setUnlockedQuestions([1]);
-    setTimer(600);
+    setTimer(300);
   };
 
   // Format timer
@@ -176,7 +176,7 @@ function App() {
       const nextQ = currentQuestion + 1;
       const savedTimer = sessionStorage.getItem(`timer_${nextQ}`);
       setCurrentQuestion(nextQ);
-      setTimer(savedTimer ? parseInt(savedTimer) : 600);
+      setTimer(savedTimer ? parseInt(savedTimer) : 300);
       setShowClue(false);
       setClue("");
     }
@@ -187,7 +187,7 @@ function App() {
       const prevQ = currentQuestion - 1;
       const savedTimer = sessionStorage.getItem(`timer_${prevQ}`);
       setCurrentQuestion(prevQ);
-      setTimer(savedTimer ? parseInt(savedTimer) : 600);
+      setTimer(savedTimer ? parseInt(savedTimer) : 300);
       setShowClue(false);
       setClue("");
     }
@@ -241,7 +241,8 @@ function App() {
 
         <p>Clue unlocks in: {formatTime(timer)}</p>
 
-        {!showClue && currentQuestion !== 6 && (
+        {/* Submit form available only for questions 1-5 */}
+        {!showClue && currentQuestion <= 5 && (
           <form onSubmit={handleSubmit}>
             <input
               type="text"
