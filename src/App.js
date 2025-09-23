@@ -133,7 +133,7 @@ function App() {
             setUnlockedQuestions([...unlockedQuestions, currentQuestion + 1]);
           }
 
-          if (currentQuestion < 5) {
+          if (currentQuestion < 6) {
             sessionStorage.setItem(`timer_${currentQuestion + 1}`, 600);
             setTimeout(() => {
               setCurrentQuestion(currentQuestion + 1);
@@ -241,7 +241,7 @@ function App() {
 
         <p>Clue unlocks in: {formatTime(timer)}</p>
 
-        {!showClue && currentQuestion !== 5 && (
+        {!showClue && currentQuestion !== 6 && (
           <form onSubmit={handleSubmit}>
             <input
               type="text"
